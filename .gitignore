@@ -1,0 +1,23 @@
+# STM32CubeIDE Build Folders
+Debug/
+Release/
+
+# Compiled Object files, Binaries, and Maps
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+*.su
+
+# IDE Specific metadata & Local Configs
+.settings/
+.metadata/
+
+# Local Debug/Launch Configurations
+*.launch
+
+# OS Generated Files
+Thumbs.db
+desktop.ini
+.DS_Store
