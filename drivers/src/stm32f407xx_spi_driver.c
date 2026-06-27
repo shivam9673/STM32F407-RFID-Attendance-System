@@ -465,6 +465,7 @@ void SPI_IRQPriorityConfig( uint8_t IRQNumber , uint32_t IRQPriority )
 	uint8_t iprx_section = IRQNumber % 4;
 
 	uint8_t shift_amount = ( 8 * iprx_section ) + ( 8 - NO_PR_BITS_IMPLEMENTED ) ;
+	*(NVIC_PR_BASE_ADDR + iprx) &= ~( 0xF << shift_amount );
 	*(NVIC_PR_BASE_ADDR + iprx ) |= ( IRQPriority << ( shift_amount ) ) ;
 
 }

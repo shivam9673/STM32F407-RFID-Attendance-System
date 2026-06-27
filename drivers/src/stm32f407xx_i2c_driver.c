@@ -8,10 +8,6 @@
 #include "stm32f407xx.h"
 
 
-uint16_t AHB_PreScaler[8] = {2,4,8,16,64,128,256,512};
-uint16_t APB1_PreScaler[8] = {2,4,8,16};
-
-
 static void I2C_GenerateStartCondition(I2C_RegDef_t *pI2Cx);
 
 static void I2C_ExecuteAddressPhaseWrite(I2C_RegDef_t *pI2Cx,uint8_t SlaveAddr);
@@ -227,61 +223,6 @@ void I2C_PeriCLKControl(I2C_RegDef_t *pI2Cx,uint8_t EnorDi)
 
 }
 
-//  to get the value of PCLK Value
-
-uint32_t RCC_GetPLLOutputClock(void)
-{
-
-	return 1 ;
-}
-
-
-
-uint32_t RCC_GetPCLKValue(void)
-{
-
-	uint32_t pclk1 , SystemClk ;
-
-	uint16_t clksrc , temp , ahbp , apb1p ;
-
-	clksrc = (( RCC->CFGR >> 2) & 0x3 );
-	if (clksrc == 0)
-	{
-		SystemClk = 16000000 ;
-	}else if( clksrc == 1 )
-	{
-		SystemClk = 8000000 ;
-	}else if ( clksrc == 2 )
-	{
-		SystemClk = RCC_GetPLLOutputClock();
-	}
-
-	//AHB
-	temp = ( ( RCC->CFGR >> 10 ) & 0x7 ) ;
-	if ( temp < 8 )
-	{
-		ahbp = 1 ;
-	}else
-	{
-		ahbp = AHB_PreScaler[ temp - 8 ] ;
-	}
-
-	// APB1
-	temp = ( ( RCC->CFGR >> 4 ) & 0xF ) ;
-
-	if ( temp < 8 )
-	{
-		apb1p = 1 ;
-	}else
-	{
-		apb1p = APB1_PreScaler[ temp - 4 ] ;
-	}
-
-	pclk1 = ( SystemClk / ahbp ) / apb1p ;
-
-	return pclk1 ;
-}
-
 
 /*********************************************************************************************
  * @fn							-  I2C_Init
@@ -312,7 +253,7 @@ void I2C_Init(I2C_Handle_t *pI2CHandle)
 
 	// Configure the FREQ field of CR2
 	tempreg = 0 ;
-	tempreg |= RCC_GetPCLKValue() / 1000000U ;
+	tempreg |= RCC_GetPCLK1Value() / 1000000U ;
 	pI2CHandle->pI2Cx->CR2 = ( tempreg & 0x3F );
 
 	// Program the Device own Address
@@ -328,7 +269,7 @@ void I2C_Init(I2C_Handle_t *pI2CHandle)
 	if ( pI2CHandle->I2C_Config.I2C_SCLSPEED <= I2C_SCL_SPEED_SM )
 	{
 		// Mode is Standard mode
-		ccr_value = RCC_GetPCLKValue() / ( 2 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ;
+		ccr_value = RCC_GetPCLK1Value() / ( 2 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ;
 		tempreg |= ( ccr_value & 0xFFF ) ;
 
 	}else
@@ -339,11 +280,11 @@ void I2C_Init(I2C_Handle_t *pI2CHandle)
 
 		if ( pI2CHandle->I2C_Config.I2C_FMDutyCycle == I2C_FM_DUTY_2 )
 		{
-			ccr_value = ( RCC_GetPCLKValue() / ( 3 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ) ;
+			ccr_value = ( RCC_GetPCLK1Value() / ( 3 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ) ;
 
 		}else
 		{
-			ccr_value = ( RCC_GetPCLKValue() / ( 25 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ) ;
+			ccr_value = ( RCC_GetPCLK1Value() / ( 25 * pI2CHandle->I2C_Config.I2C_SCLSPEED ) ) ;
 
 		}
 
@@ -358,12 +299,12 @@ void I2C_Init(I2C_Handle_t *pI2CHandle)
 	{
 		//Mode is Standard mode
 
-		tempreg = ( RCC_GetPCLKValue() / 1000000U ) + 1 ;
+		tempreg = ( RCC_GetPCLK1Value() / 1000000U ) + 1 ;
 
 	}else
 	{
 		// Mode is FAst Mode
-		tempreg = ( ( RCC_GetPCLKValue() * 300 ) / 1000000000U ) + 1 ;
+		tempreg = ( ( RCC_GetPCLK1Value() * 300 ) / 1000000000U ) + 1 ;
 
 	}
 
@@ -747,6 +688,7 @@ void I2C_IRQPriorityConfig( uint8_t IRQNumber , uint32_t IRQPriority )
 	uint8_t iprx_section = IRQNumber % 4;
 
 	uint8_t shift_amount = ( 8 * iprx_section ) + ( 8 - NO_PR_BITS_IMPLEMENTED ) ;
+	*(NVIC_PR_BASE_ADDR + iprx) &= ~( 0xF << shift_amount );
 	*(NVIC_PR_BASE_ADDR + iprx ) |= ( IRQPriority << ( shift_amount ) ) ;
 
 }
