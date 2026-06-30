@@ -200,5 +200,9 @@ void SPI_CloseReception( SPI_Handle_t *pSPIHandle );
 
 void SPI_ApplicationEventCallback(SPI_Handle_t *pSPIHandle,uint8_t AppEv ) ;
 
+// extra by chat gpt
+
+uint8_t SPI_TransferByte(SPI_RegDef_t *pSPIx, uint8_t data);
+
 
 #endif /* INC_STM32F407XX_SPI_DRIVER_H_ */

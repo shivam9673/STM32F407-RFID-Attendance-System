@@ -1,92 +1,31 @@
 /*
- * rfid_tst.c
+ * main.c
  *
- * Created on: Jun 16, 2026
- * Author: shiva
+ * STM32F407 Discovery + MFRC522 RFID
+ * Bare Metal Driver
  */
 
-#include "stm32f407xx.h"
-#include <string.h>
-#include <stdio.h>
 
-// 🔴 DEBUGER KE LIYE GLOBAL VARIABLES
-volatile uint32_t debug_timeout = 0;
-volatile uint8_t debug_irq = 0;
-volatile uint8_t debug_rx_len = 0;
-volatile uint8_t debug_status = 0;
+#include "../mfrc522_drivers/rfid.h"
 
-// 🔴 Wake-Up All command
-#define PICC_WUPA 0x52
 
-void delay(void)
+/************************************************************
+                    Delay Function
+************************************************************/
+
+void delay_ms(uint32_t ms)
 {
-	for (volatile uint32_t i = 0 ; i < 500000 ; i++ ){}
+    for(volatile uint32_t i=0;i<(ms*4000);i++);
 }
 
-// --- PERFECT READ FUNCTION (With Micro-Delay) ---
-uint8_t MFRC522_ReadReg(uint8_t addr)
+/************************************************************
+                RED LED (PD13)
+************************************************************/
+
+void RedLed_Init(void)
 {
-    uint8_t read_addr = ((addr << 1) & 0x7E) | 0x80;
-    uint8_t dummy = 0x00;
-    uint8_t rx_data = 0, garbage = 0;
+    GPIO_Handle_t GPIOBtn,GpioLed,GpioLed1,GpioLed2,GpioLed3;
 
-    SPI_PeripheralControl(SPI2, ENABLE);
-
-    // Address bhejo, kachra receive karo
-    SPI_SendData(SPI2, &read_addr, 1);
-    SPI_ReceiveData(SPI2, &garbage, 1);
-
-    // Dummy bhejo, asli data receive karo
-    SPI_SendData(SPI2, &dummy, 1);
-    SPI_ReceiveData(SPI2, &rx_data, 1);
-
-    // 🔴 MICRO-DELAY: Aakhiri bit properly nikalne ka wait
-    for(volatile uint8_t i = 0; i < 50; i++);
-
-    SPI_PeripheralControl(SPI2, DISABLE);
-
-    return rx_data;
-}
-
-// --- PERFECT WRITE FUNCTION (With Micro-Delay) ---
-void MFRC522_WriteReg(uint8_t addr, uint8_t val)
-{
-    uint8_t write_addr = (addr << 1) & 0x7E;
-    uint8_t garbage = 0;
-
-    SPI_PeripheralControl(SPI2, ENABLE);
-
-    // Address bhejo, wait ke liye receive karo
-    SPI_SendData(SPI2, &write_addr, 1);
-    SPI_ReceiveData(SPI2, &garbage, 1);
-
-    // Value bhejo, wait ke liye receive karo
-    SPI_SendData(SPI2, &val, 1);
-    SPI_ReceiveData(SPI2, &garbage, 1);
-
-    // 🔴 MICRO-DELAY: Aakhiri bit properly nikalne ka wait
-    for(volatile uint8_t i = 0; i < 50; i++);
-
-    SPI_PeripheralControl(SPI2, DISABLE);
-}
-
-void Led_on(void)
-{
-	GPIO_Handle_t GpioLed;
-
-	GpioLed.pGPIOx = GPIOD;
-	GpioLed.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_12;
-	GpioLed.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
-	GpioLed.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
-	GpioLed.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP ;
-	GpioLed.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
-
-	GPIO_Init(&GpioLed) ;
-}
-
-void GPIO_ButtonInit(void)
-{
-	GPIO_Handle_t GPIOBtn ;
 
 	GPIOBtn.pGPIOx = GPIOA;
 	GPIOBtn.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_0;
@@ -94,158 +33,262 @@ void GPIO_ButtonInit(void)
 	GPIOBtn.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
 	GPIOBtn.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
 
-	GPIO_Init(&GPIOBtn);
+
+    GpioLed.pGPIOx = GPIOD;
+    GpioLed.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_13;
+    GpioLed.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+    GpioLed.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;			// Orange
+    GpioLed.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
+    GpioLed.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+
+    GpioLed1.pGPIOx = GPIOD;
+    GpioLed1.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_12;          //Green
+    GpioLed1.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+    GpioLed1.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+    GpioLed1.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
+    GpioLed1.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+
+
+	GpioLed2.pGPIOx = GPIOD;
+	GpioLed2.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_14;         //Red
+	GpioLed2.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+	GpioLed2.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+	GpioLed2.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP ;
+	GpioLed2.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+
+	GpioLed3.pGPIOx = GPIOD;
+	GpioLed3.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_15;
+	GpioLed3.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+	GpioLed3.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+	GpioLed3.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP ;
+	GpioLed3.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+
+    GPIO_Init(&GPIOBtn);
+    GPIO_Init(&GpioLed);
+    GPIO_Init(&GpioLed1);
+    GPIO_Init(&GpioLed2);
+    GPIO_Init(&GpioLed3);
+
 }
 
-void rfid_rstbtn(void)
+/************************************************************
+                RFID RESET PIN (PA3)
+************************************************************/
+
+void RFID_ResetPin_Init(void)
 {
-	GPIO_Handle_t GPIOBtn ;
+    GPIO_Handle_t GPIOReset;
 
-	GPIOBtn.pGPIOx = GPIOA;
-	GPIOBtn.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_3;
-	GPIOBtn.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
-	GPIOBtn.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP ;
-	GPIOBtn.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
-	GPIOBtn.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+    GPIOReset.pGPIOx = GPIOA;
 
-	GPIO_Init(&GPIOBtn);
+    GPIOReset.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_3;
+    GPIOReset.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+    GPIOReset.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
+    GPIOReset.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
+    GPIOReset.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+
+    GPIO_Init(&GPIOReset);
 }
 
-void SPI2_GPiOInits(void)
+/************************************************************
+            SPI2 GPIO (PB13 PB14 PB15)
+************************************************************/
+
+void SPI2_GPIOInit(void)
 {
-	GPIO_Handle_t SPIPins;
+    GPIO_Handle_t SPIPins;
 
-	SPIPins.pGPIOx = GPIOB;
-	SPIPins.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_ALTFN;
-	SPIPins.GPIO_PinConfig.GPIO_PinAltFunMode = 5;
-	SPIPins.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
-	SPIPins.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
-	SPIPins.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+    SPIPins.pGPIOx = GPIOB;
 
-	// SClk
-	SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_13;
-	GPIO_Init(&SPIPins);
+    SPIPins.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_ALTFN;
+    SPIPins.GPIO_PinConfig.GPIO_PinAltFunMode = 5;
 
-	// MOSI
-	SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_15;
-	GPIO_Init(&SPIPins);
+    SPIPins.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
 
-	//MISO
-	SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_14;
-	GPIO_Init(&SPIPins);
+    SPIPins.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
 
-	//NSS
-	SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_12;
-	GPIO_Init(&SPIPins);
+    SPIPins.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+
+    SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_13;
+    GPIO_Init(&SPIPins);
+
+    SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_14;
+    GPIO_Init(&SPIPins);
+
+    SPIPins.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_15;
+    GPIO_Init(&SPIPins);
 }
 
-void SPI2_Inits(void)
+/************************************************************
+                SPI2 CS (PB12)
+************************************************************/
+
+void SPI2_CS_Init(void)
 {
-	SPI_Handle_t SPI2handle;
+    GPIO_Handle_t CSPin;
 
-	SPI2handle.pSPIx = SPI2;
-	SPI2handle.SPIConfig.SPI_BusConfig = SPI_BUS_CONFIG_FD;
-	SPI2handle.SPIConfig.SPI_DeviceMode = SPI_DEVICE_MODE_MASTER;
-	SPI2handle.SPIConfig.SPI_SclkSpeed = SPI_SCLK_SPEED_DIV32;
-	SPI2handle.SPIConfig.SPI_DFF = SPI_DFF_8BITS;
-	SPI2handle.SPIConfig.SPI_CPOL = SPI_CPOL_LOW;
-	SPI2handle.SPIConfig.SPI_CPHA = SPI_CPHA_LOW;
-	SPI2handle.SPIConfig.SPI_SSM = SPI_SSM_DI;  // Hardware slave management
+    CSPin.pGPIOx = GPIOB;
 
-	SPI_Init(&SPI2handle);
+    CSPin.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_12;
+    CSPin.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
+    CSPin.GPIO_PinConfig.GPIO_PinOPType = GPIO_OP_TYPE_PP;
+    CSPin.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_PIN_PU;
+    CSPin.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_FAST;
+
+    GPIO_Init(&CSPin);
+
+    GPIO_WriteToOutputPin(GPIOB,GPIO_PIN_NO_12,SET);
 }
 
-// --- UPDATED INIT FUNCTION ---
-void MFRC522_Init(void)
+/************************************************************
+                SPI2 INIT
+************************************************************/
+
+void SPI2_Init(void)
 {
-    MFRC522_WriteReg(0x01, 0x0F); // Soft Reset
+    SPI_Handle_t SPI2Handle;
 
-    // 🔴 BADA DELAY: Chip ko neend se uthne ka poora time do!
-    delay();
-    delay();
-    delay();
+    SPI2Handle.pSPIx = SPI2;
 
-    // Timers (Ab chip inhe theek se save karegi)
-    MFRC522_WriteReg(0x2A, 0x8D);
-    MFRC522_WriteReg(0x2B, 0x3E);
-    MFRC522_WriteReg(0x2D, 30);
-    MFRC522_WriteReg(0x2C, 0);
+    SPI2Handle.SPIConfig.SPI_DeviceMode = SPI_DEVICE_MODE_MASTER;
+    SPI2Handle.SPIConfig.SPI_BusConfig  = SPI_BUS_CONFIG_FD;
+    SPI2Handle.SPIConfig.SPI_SclkSpeed  = SPI_SCLK_SPEED_DIV256;
+    SPI2Handle.SPIConfig.SPI_DFF        = SPI_DFF_8BITS;
+    SPI2Handle.SPIConfig.SPI_CPOL       = SPI_CPOL_LOW;
+    SPI2Handle.SPIConfig.SPI_CPHA       = SPI_CPHA_LOW;
+    SPI2Handle.SPIConfig.SPI_SSM        = SPI_SSM_EN;
 
-    // Modulation & Mode
-    MFRC522_WriteReg(0x15, 0x40);
-    MFRC522_WriteReg(0x11, 0x3D);
+    SPI_Init(&SPI2Handle);
 
-    // Antenna Gain (Kaan tez karo)
-    MFRC522_WriteReg(0x26, 0x70);
-
-    // Antenna ON
-    uint8_t temp = MFRC522_ReadReg(0x14);
-    if((temp & 0x03) != 0x03)
-    {
-        MFRC522_WriteReg(0x14, temp | 0x03);
-    }
+    SPI_SSIConfig(SPI2, ENABLE);
 }
 
-// --- UPDATED REQUEST CARD ---
-uint8_t MFRC522_RequestCard(void)
+/************************************************************
+                RFID RESET
+************************************************************/
+
+void RFID_Reset(void)
 {
-    debug_status = 0;
-    debug_irq = 0;
-    debug_rx_len = 0;
+    GPIO_WriteToOutputPin(GPIOA, GPIO_PIN_NO_3, RESET);
+    delay_ms(20);
 
-    // 🔴 1. Purana koi bhi error ya command roko (Idle mode)
-    MFRC522_WriteReg(0x01, 0x00);
-
-    MFRC522_WriteReg(0x04, 0x7F); // Clear IRQ
-    MFRC522_WriteReg(0x0A, 0x80); // Clear FIFO
-    MFRC522_WriteReg(0x0D, 0x07); // 7-bit mode
-
-    MFRC522_WriteReg(0x09, PICC_WUPA); // Mailbox mein WUPA dalo
-    MFRC522_WriteReg(0x01, 0x0C);      // Transceive ON
-
-    uint8_t framing = MFRC522_ReadReg(0x0D);
-    MFRC522_WriteReg(0x0D, framing | 0x80); // StartSend = 1
-
-    for(debug_timeout = 0; debug_timeout < 100000; debug_timeout++)
-    {
-        debug_irq = MFRC522_ReadReg(0x04);
-
-        // 🔴 Success Check: RxIRq (Bit 5 = 0x20) - Data aa gaya!
-        if(debug_irq & 0x20) {
-            break;
-        }
-        // 🔴 Timeout Check: TimerIRq (Bit 0 = 0x01) - Time khatam!
-        if(debug_irq & 0x01) {
-            break;
-        }
-    }
-
-    MFRC522_WriteReg(0x0D, framing & (~0x80)); // StartSend = 0
-    MFRC522_WriteReg(0x01, 0x00);              // Back to Idle
-
-    // Agar RxIRq trigger hua tha (0x20), toh matlab Card mil gaya!
-    if(debug_irq & 0x20)
-    {
-        debug_rx_len = MFRC522_ReadReg(0x0A);
-        if(debug_rx_len == 2) {
-            debug_status = 1;
-        }
-    }
-
-    return debug_status;
+    GPIO_WriteToOutputPin(GPIOA, GPIO_PIN_NO_3, SET);
+    delay_ms(50);
 }
+
+/************************************************************
+                    MAIN
+************************************************************/
 
 int main(void)
 {
-	volatile uint8_t version = 0;
+    uint8_t uid[5];
+    uint8_t last_uid[5] = {0};
 
-	MFRC522_Init();
+    uint8_t student1[4] = {0x81, 0x07, 0xC2, 0x5D};
 
-	while(1)
-	{
-	    version = MFRC522_ReadReg(0x37);
+    uint8_t same_card;
+    uint8_t version;
 
-	    while(1);
-	}
-     return 0;
+    /* Hardware Init */
+
+    RedLed_Init();
+
+    RFID_ResetPin_Init();
+
+    SPI2_GPIOInit();
+
+    SPI2_CS_Init();
+
+    SPI2_Init();
+
+	while ( ! GPIO_ReadFromInputPin(GPIOA,GPIO_PIN_NO_0) );
+
+	delay_ms(100);
+
+    RFID_Reset();
+
+    MFRC522_Init();
+
+    version = MFRC522_ReadVersion();
+
+    if( version == 0xB2 )
+    {
+        /* Module Found */
+
+        GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_13,SET);
+
+        delay_ms(500);
+
+        GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_13,RESET);
+    }
+
+    while(1)
+    {
+        if(MFRC522_RequestCard() == MFRC522_STATUS_OK)
+        {
+            if(MFRC522_Anticollision(uid) == MFRC522_STATUS_OK)
+            {
+                same_card = 1;
+
+                for(uint8_t i=0;i<5;i++)
+                {
+                    if(uid[i] != last_uid[i])
+                    {
+                        same_card = 0;
+                        break;
+                    }
+                }
+
+                if(same_card == 0)
+                {
+                    for(uint8_t i=0;i<5;i++)
+                    {
+                        last_uid[i] = uid[i];
+                    }
+
+                    if(MFRC522_SelectTag(uid) == MFRC522_STATUS_OK)
+                    {
+                        GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_12,SET);
+
+                        delay_ms(100);
+
+                        GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_12,RESET);
+
+
+                        if(uid[0] == student1[0] &&
+                           uid[1] == student1[1] &&
+                           uid[2] == student1[2] &&
+                           uid[3] == student1[3])
+                        {
+                            // Valid card
+                            GPIO_WriteToOutputPin(GPIOD, GPIO_PIN_NO_15, SET); //
+                            delay_ms(500);
+                            GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_15,RESET);
+
+                        }
+                        else
+                        {
+                            GPIO_WriteToOutputPin(GPIOD, GPIO_PIN_NO_14, SET); // Red
+                            delay_ms(500);
+                            GPIO_WriteToOutputPin(GPIOD,GPIO_PIN_NO_14,RESET);
+
+                        }
+
+                        MFRC522_Halt();
+                    }
+                }
+            }
+        }
+        else
+        {
+            last_uid[0]=0;
+            last_uid[1]=0;
+            last_uid[2]=0;
+            last_uid[3]=0;
+            last_uid[4]=0;
+        }
+
+        delay_ms(100);
+    }
 }

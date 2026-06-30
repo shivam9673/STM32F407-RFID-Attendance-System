@@ -241,6 +241,7 @@ void SPI_SendData(SPI_RegDef_t *pSPIx,uint8_t *pTxBuffer , uint32_t Len)
 
 
 	}
+	while(SPI_GetFlagStatus(pSPIx, SPI_BUSY_FLAG) == FLAG_SET);
 
 }
 
@@ -697,4 +698,31 @@ __weak void SPI_ApplicationEventCallback(SPI_Handle_t *pSPIHandle,uint8_t AppEv 
 {
 	 // This is a weak implementation . this application may override this function
 
+}
+
+
+// extra function by chat gpt
+/*********************************************************************
+ * @fn      		  - SPI_TransferByte
+ *
+ * @brief             - Send one byte and receive one byte simultaneously
+ *
+ * @param[in]         - pSPIx : SPI peripheral
+ * @param[in]         - data  : Byte to transmit
+ *
+ * @return            - Received byte
+ *
+ *********************************************************************/
+
+uint8_t SPI_TransferByte(SPI_RegDef_t *pSPIx, uint8_t data)
+{
+    /* Wait until TX buffer empty */
+    while(SPI_GetFlagStatus(pSPIx, SPI_TXE_FLAG) == FLAG_RESET);
+
+    *((volatile uint8_t *)&pSPIx->DR) = data;
+
+    /* Wait until receive buffer not empty */
+    while(SPI_GetFlagStatus(pSPIx, SPI_RXNE_FLAG) == FLAG_RESET);
+
+    return *((volatile uint8_t *)&pSPIx->DR);
 }
