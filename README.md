@@ -16,7 +16,7 @@ A highly optimized, bare-metal C driver for interfacing the \*\*MFRC522 RFID mod
 
 \* \*\*Smart Polling Architecture:\*\* Uses modular state-machine logic to scan, validate, and halt tags (putting them to Sleep Mode).
 
-\* \*\*Hardware Feedback System:\*\* Real-time LED status indicators for Boot (Orange), Authorized Access (Green), and Denied Access (Red).
+\* \*\*Hardware Feedback System:\*\* Real-time LED status indicators for Boot (Orange),Successfully Card Read (Green) ,Authorized Access (Blue), and Denied Access (Red).
 
 
 
